@@ -1,0 +1,28 @@
+&CONTROL OFF
+* Build the AnEditor executibles from the source on the ANEDIT 3ED
+*
+&TYPE ******** ********
+&TYPE Setup the AnEditor disk search order
+EXEC AEDSRCH
+&TYPE ******** ********
+&TYPE Access the compiler output disk as A and erase all the files there
+ACCESS 1ED A ( ERASE
+&TYPE ******** ********
+&TYPE Generate the GCCLIB macro library
+EXEC AEDGENM
+&TYPE ******** ********
+&TYPE Create a CMS EXEC file with the names of all
+&TYPE the ASSEMBLE files
+LISTFILE * ASSEMBLE D ( EXEC
+&TYPE ******** ********
+&TYPE Run the ASSEMBLE command to compile the files from source
+EXEC EXPLOIT EXEC AEDASM &LITERAL &FN
+&TYPE ******** ********
+&TYPE Create a CMS EXEC file with the names of all the C files
+LISTFILE * C D ( EXEC
+&TYPE ******** ********
+&TYPE Run the GCC command to compile the files from source
+EXEC EXPLOIT EXEC AEDCOMP &LITERAL &FN
+&TYPE ******** ********
+&TYPE Cleanup and exit
+ERASE CMS EXEC
