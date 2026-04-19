@@ -1,0 +1,1077 @@
+GIO      TITLE 'WGRFIO           (An Editor)  VM370CE: CP DISPLAY CONSO*
+               LE INTERFACE'
+*        ISEQ  73,80                   Validate sequence numbers
+         PUSH  PRINT
+         PRINT OFF
+         COPY  PDPTOP                  Make GCC code happy
+         POP PRINT
+WGRFIO   CSECT ,                                                        00240000
+         DC    CL8'WGRFIO'             Module name                      00250000
+         DC    AL2(W@@@END-WGRFIO)     Module size                      00260000
+         DC    C'&SYSDATE',C'-'        Assembly date                    00270000
+         DC    C'&SYSTIME'             Assembly time                    00280000
+         DC    0D'0'                   (fill to next dword)             00290000
+         SPACE 3                                                        00050000
+         SPACE 3                                                        00060000
+         SPACE 3                                                        00070000
+*********************************************************************** 00080000
+*                                                                       00090000
+* MODULE NAME -                                                         00100000
+*                                                                       00110000
+*        WGRFIO - An Editor interface to CP Full Screen 327x support 
+*                                                                       00130000
+* ENTRY POINTS -                                                        00140000
+*                                                                       00150000
+*        GQUERY - Get console configuration and capabilities  
+*        GRFIO  - Perform write/read I/O operations on console
+*
+*        @@GQUERY - GQUERY entry point for calls from GCC/CMS
+*        @@GRFIO  - GRFIO entry point for calls from GCC/CMS
+*                                                                       00170000
+*********************************************************************** 00180000
+         EJECT ,                                                        00190000
+*********************************************************************** 00080000
+*                                                                       00090000
+*        Common Return Logic for all entries                            00100000
+*                                                                       00110000
+*        R12 == CSECT base register                                
+*        R13 == Local register save area followed by local storage
+*        R15 == Return code to pass back
+*                                                                       00150000
+*********************************************************************** 00180000
+         SPACE 1
+         PUSH  USING
+GRFEXIT  DS    0H
+         USING WGRFIO,R12              Common CSECT addressability
+*        
+         L     R11,4(,R13)             Save R15 return code
+         ST    R15,16(,R11)              in the caller's save area
+*
+         CLC   =X'DEADBEEF',0(R13)     Called from CMS or GCC?
+         BE    LCLEXIT                 .. from CMS
+*
+*        Return to the GCC caller
+*
+         PDPEPIL ,                     Let stack manager handle it
+*
+*        Return to the native CMS caller
+*
+LCLEXIT  DS    0H
+         LA    R0,LCLSTKLD+9           Size of save area + local stg
+         LR    R1,R13                  storage to be released
+         DMSFRET DWORDS=(0),LOC=(1)    ...                              01060000
+*
+         LR    R13,R11                 Get caller's save area
+         XR    R0,R0                   clear the forward pointer
+         ST    R0,8(,R13)              ...
+         LM    R14,R12,12(R13)         Restore caller's registers
+         BR    R14                     and return
+         TITLE 'WGRFIO:GQUERY    (An Editor)  VM370CE: CP DISPLAY CONSO*
+               LE INTERFACE'
+*********************************************************************** 02750000
+*                                                                       02760000
+* METHOD NAME -                                                         02770000
+*                                                                       02780000
+*        GQUERY                                                         02790000
+*                                                                       02800000
+* FUNCTION -                                                            02810000
+*                                                                       02820000
+*        Get the display console configuration and capabilities         02830000
+*                                                                       02840000
+* ENTRY CONDITIONS -                                                    02850000
+*                                                                       02860000
+*        R1  = Address of an empty WDCDC structure allocated   
+*              by the caller and to be filled in by this method
+*        R13 = Address of caller's 18 word save area                    02910000
+*        R14 = Return address
+*        R15 = Address of GQUERY entry point                            02920000
+*                                                                       02930000
+* EXIT CONDITIONS -                                                     02940000
+*                                                                       02950000
+*        R15 == 0  : Virtual console is connected to a display 
+*                    terminal and configuration was returned             
+*
+*        R15 == 4  : Virtual console is connected to a hardcopy
+*                    terminal. Just SET & TERMINAL options returned
+*
+*        R15 == 8  : Virtual console is disconnected  
+*
+*        R15 == -1 : Virtual console is connected to an unknown type
+*                    of device 
+*                                                                       03000000
+*********************************************************************** 03040000
+         EJECT ,                                                        03050000
+         ENTRY GQUERY           
+GQUERY   DS    0H
+         PUSH  USING                   Start new scope
+         USING *,R15                   Temporary addressability
+         STM   R14,R12,12(R13)         Save caller's registers
+         LA    R0,LCLSTKLD+9           Get new save area  + local stg
+         DMSFREE DWORDS=(0)              from CMS
+         XC    0(18*4,R1),0(R1)        Clear save area
+         ST    R1,8(,R13)              Chain save areas together
+         ST    R13,4(,R1)              ...
+         LR    R12,R1                  (save new save area addr)
+         LM    R14,R1,12(R13)          Restore caller's regs
+         LR    R13,R12                 Now is the current save area
+         DROP  R15                     End temporary addressability
+         LA    R12,GQUERY-WGRFIO       Set permanent base register
+         SLR   R15,R12                 ...
+         LR    R12,R15                 ...
+         USING WGRFIO,R12              ...
+         LA    R11,18*4(,R13)          Point to local work area
+         USING LCLSTK,R11              ...
+         MVC   0(4,R13),=X'DEADBEEF'   Mark as not from GCC
+         B     QRYJOIN                 Join up with GCC code below
+         POP   USING
+         SPACE 3
+* *********************************************************************
+* *
+* * ENTRY POINT - 
+* *      
+* *       @@GQUERY -- GQUERY being called from GCC/CMS
+* *                   (C name = __gquery)
+* *
+* *********************************************************************
+         SPACE 1
+         PUSH  USING         
+         USING CMSCRAB,R13
+@@GQUERY PDPPRLG CINDEX=0,FRAME=LCLSTKLN,BASER=12,ENTRY=YES             00330000
+         LA    R15,@@GQUERY-WGRFIO                                      00340000
+         SLR   R12,R15                                                  00350000
+         USING WGRFIO,R12                                               00360000
+         LA    R11,MAINSTK        put workarea in local stack
+         USING LCLSTK,R11         ...
+*        B     QRYJOIN
+         POP   USING
+         EJECT ,
+* *********************************************************************
+* *
+* *      G Q U E R Y  --  The actual method code
+* *      
+* *********************************************************************
+         SPACE 1
+         PUSH  USING
+QRYJOIN  DS    0H
+         USING WGRFIO,R12              Common base register
+         USING LCLSTK,R11              Local working storage
+         SPACE 1
+         L     R10,0(,R1)              Parm 1 = *WDCDC
+         LTR   R10,R10                 present?
+         BZ    QRYERR1                 ..no, error
+         USING WDCDC,R10           
+         XC    0(WDCDCLEN,R10),0(R10)  Clear out the results
+         SR    R9,R9                   Assume RC will be aero
+         SPACE 3
+* -------------------------------------------------------------
+*        Get Diag24 info
+* -------------------------------------------------------------
+         XR    R1,R1
+         LR    R2,R1
+         LR    R3,R1
+         BCTR  R1,0
+         DIAG  R1,R2,X'0024'
+         STCM  R1,8,WRDVTMCD           Save terminal code
+         STH   R1,WVADDR               Save console vaddr
+         ST    R2,WVDVINFO             Save VDEV stuff
+* -------------------------------------------------------------
+*        Analyze the type of device the virtual console
+*        is connected to so caller can process accordingly
+* -------------------------------------------------------------
+         BC    2,NORDEV                .. detect disconnected
+*
+         ST    R3,WRDVINFO             Save RDEV stuff
+         CLI   WRDVTYPE,CLASGRAF       Display console device?       
+         BE    YGRF                    ..y, see what type
+         CLI   WRDVTYPC,CLASTERM       Hardcopy console?
+         BE    YTRM                    ..y, see details
+DTUNKN   DS    0H         
+         BCTR  R9,0                    Set return code = -1
+         MVI   WCONTYPE,WCONUNKN       Set unknown device type
+         B     NO8C                    and go get SET/TERM opts
+*          
+NORDEV   DS    0H
+         LA    R9,8                    Set return code = 8
+         MVI   WCONTYPE,WCONDISC       Mark as disconnected
+         B     NO8C                    and return TERM/SET opts
+*
+QRYERR1  DS    0H                      Missing parameter
+         LA    R9,32                   Return code = 32
+         B     INITEND                 and just return         
+*
+YTRM     DS    0H
+         CLI   WRDVTYPE,TYPTTY         TTY class device
+         BNE   NTTY                    ..n, next try
+         MVI   WCONTYPE,WCONTTY        ..y, tell caller
+         LA    R9,4                    and set RC=4
+         B     NO8C                    and get TERM/SET opts
+NTTY     DS    0H
+         CLI   WRDVTYPE,TYP2741        2741 haradcopy device?
+         BNE   N2741                   ..n, next try
+         MVI   WCONTYPE,WCON2741       ..y, tell caller
+         LA    R9,4                    and set RC=4
+         B     NO8C                    and get TERM/SET opts
+N2741    DS    0H
+         CLI   WRDVTYPE,TYP3215        3210/3215 console device?
+         BNE   DTUNKN                  ..n, return type=unknown
+         MVI   WCONTYPE,WCON3215       ..y, tell caller
+         LA    R9,4                    and set RC=4
+         B     NO8C                    and get TERM/SET opts
+*         
+YGRF     DS    0H         
+         CLI   WRDVTYPE,TYP3277        old style display?
+         BE    Y327X                   ..y, tell caller
+         CLI   WRDVTYPE,TYP3278        newer device?
+         BNE   DTUNKN                  ..n, return type=unknown
+Y327X    DS    0H          
+         MVI   WCONTYPE,WCON3270       set console is a 327x
+* -------------------------------------------------------------
+*        Do Diag 8C
+* -------------------------------------------------------------
+DO8C     DS    0H
+         LA    R1,D8CBUFF              Result buffer address
+         LA    R2,D8CBUFFL             and length
+         LH    R3,WVADDR               Console vaddr
+         DIAG  R1,R2,X'008C'           Get extended info
+         LTR   R1,R1                   Success?
+         BNZ   NO8C                    ..nope, get TERM/SET opts
+*
+         LH    R0,D8CROWS              Pass back screen height
+         STH   R0,WHEIGHT              ...
+         LH    R0,D8CCOLS              and pass back screen width
+         STH   R0,WWIDTH               ...
+*         
+         TM    D8CFLAG,D8CCOLOR        WSF indicated color support?
+         BNO   *+8                       
+         OI    WFEATURE,WFCOLOR                     
+         TM    D8CFLAG,D8CXHIGH        WSF had Extnded Hilite?
+         BNO   *+8
+         OI    WFEATURE,WFXHIGH     
+         TM    D8CFLAG,D8CPSS          WSF indicated PSS support? 
+         BNO   *+8
+         OI    WFEATURE,WFPSS         
+         TM    D8CFLAG,D8C14BIT        WSF said 14-bit buff addrs?
+         BNO   *+8
+         OI    WFEATURE,WF14BIT     
+* -------------------------------------------------------------
+*        Get TERMINAL command settings
+* -------------------------------------------------------------
+NO8C     DS    0H
+         LA    R1,QRYTERM              Command to process
+         LA    R2,TERMOPTS             List of options to process
+         BAL   R14,EXAMINE             
+* -------------------------------------------------------------
+*        Get SET command settings
+* -------------------------------------------------------------
+         LA    R1,QRYSET               Command to process
+         LA    R2,SETOPTS              List of options to process
+         BAL   R14,EXAMINE
+* -------------------------------------------------------------
+*        All done.. return to caller
+* -------------------------------------------------------------
+INITEND  DS    0H
+         LR    R15,R9                  Set final return code
+         B     GRFEXIT                 and return to caller
+         EJECT ,
+* -------------------------------------------------------------
+*        Issue a CP command and process the results         
+* -------------------------------------------------------------
+         SPACE 1
+EXAMINE  DS    0H
+         ST    R14,12(,R13)       Save return address & args
+         LR    R8,R2              (save option list arg)
+*
+         XR    R4,R4              Ry =  L'command
+         IC    R4,0(,R1)
+         LA    R2,1(,R1)          Rx -> command
+         LA    R3,QRYBUFF         Rx+1 -> response
+         LA    R5,QRYBUFFL        Ry+1 = L'response 
+         ICM   R4,8,=X'40'        Set "return response" option
+         DIAG  R2,R4,X'08'        Issue CP command
+         BNZ   EXAMEND            ..just ignore errors
+*
+         LR    R0,R4              Response length
+         LR    R1,R3              Response address
+         BAL   R14,TOKENIZE
+*
+*        Top of main token processing loop
+*
+         LR    R3,R1              Point at the tokens
+EXAMLP1  DS    0H
+         CLC   0(8,R3),=8X'FF'
+         BE    EXAMEND
+*
+*        Top of option selectoin loop
+*
+         USING OPTIONS,R5
+         LA    R5,2(,R8)          Start of list of options
+         LA    R6,OPTLEN          list entry length
+         LH    R7,0(,R8)          End of list
+         AR    R7,R8
+*
+EXAMLP2  DS    0H
+         CLC   OPTNAME,0(R3)       
+         BE    EXAMDO
+         BXLE  R5,R6,EXAMLP2                   
+EXAMNX1  DS    0H         
+         LA    R3,8(,R3)
+         B     EXAMLP1
+*
+EXAMDO   DS    0H
+         XR    R1,R1
+         IC    R1,OPTARG
+         B     *+4(R1)            These all return to EXAMNX1
+         B     EXAMNX1            0 = no arg
+         B     EXAMCHAR           4 = ON | OFF | char
+         B     EXAMNUM            8 = num | OFF
+         B     EXAMBOOL           12 = ON | OFF
+         B     EXAMVAR            16 = string | num num
+*         
+*        End of token processing
+*
+EXAMEND  DS    0H
+         L     R14,12(,R13)       return to caller          
+         BR    R14
+         SPACE 3
+*-----------------------------------------------------------------
+*
+*        ARGCHAR: ON | OFF | char
+*        -- OPTOPT = default char
+*        -- OPTARGET = WDCDC offset to CL1 field
+*
+*-----------------------------------------------------------------
+EXAMCHAR DS    0H
+         BAL   R14,GETARG         Get the option value
+         C     R0,=C'OFF '        is OFF ?
+         BNE   EXAMCH1            ..no
+         XR    R0,R0              ..yes, set value = 0
+         B     EXAMCH2
+EXAMCH1  DS    0H         
+         C     R0,=C'ON  '        is it ON?
+         SRL   R0,24              ..no, put char in last byte
+         BNE   EXAMCH2            ..  
+         IC    R0,OPTOPT          ..yes, use default value
+EXAMCH2  DS    0H
+         LH    R1,OPTARGET        WDCDC field to receive          
+         STC   R0,WDCDC(R1)       .. and store the character
+         B     EXAMNX1            then continue to next token
+         SPACE 3
+*-----------------------------------------------------------------
+*        ARGNUM : num | OFF
+*        -- OPTARGET = WDCDC offset to halfword field
+*-----------------------------------------------------------------
+EXAMNUM  DS    0H
+         BAL   R14,GETARG         Get the option value
+         BAL   R14,NUMARG         Convert to binary
+         LH    R1,OPTARGET        WDCDC field to receive          
+         STH   R0,WDCDC(R1)       .. and store the halfword value
+         B     EXAMNX1            then continue to next token
+         SPACE 3
+*-----------------------------------------------------------------
+*        ARGBOOL : ON | OFF
+*        -- OPTOPT   = flag to be turned on
+*        -- OPTARGET = WDCDC offset to flags       
+*-----------------------------------------------------------------
+EXAMBOOL DS    0H
+         BAL   R14,GETARG         Get the option value
+         LH    R2,OPTARGET        Get field offset
+         LA    R2,WDCDC(R2)       .. and address
+         IC    R1,OPTOPT          Get the flag
+         C     R0,=C'ON  '        is it ON?
+         BE    EXAMBOL1           ..yes, go do the OR                
+         C     R0,=C'OFF '        is OFF ?
+         BNE   EXAMNX1            ..no, ignore it
+         LCR   R1,R1              ..yes, flip the bits
+         EX    R1,EXAMNI          and AND onto the field
+         B     EXAMNX1            next token please
+EXAMBOL1 DS    0H
+         EX    R1,EXAMOI          OR in the new flag         
+         B     EXAMNX1            next token please
+         SPACE 1
+EXAMOI   OI    0(R2),*-*          ** Executed ** 
+EXAMNI   NI    0(R2),*-*          ** Executed ** 
+         SPACE 3
+*-----------------------------------------------------------------
+*        ARGVAR : specific processing for each token
+*        -- OPTARGET = offset from EXAMVAR to processing routine
+*-----------------------------------------------------------------
+EXAMVAR  DS    0H          
+         BAL   R14,GETARG         Get the 1st or only arg
+         LH    R2,OPTARGET        offset to method
+         B     EXAMVAR(R2)        and go to processing method
+         SPACE 3
+*-----------------------------------------------
+*        TERMinal MODE CP | VM
+*-----------------------------------------------
+EXMODE   DS    0H
+         C     R0,=C'CP  '
+         BNE   EXMODE1
+         OI    WTRMOPT2,WTMODECP
+         B     EXAMNX1            next token please
+EXMODE1  DS    0H
+         NI    WTRMOPT2,255-WTMODECP
+         B     EXAMNX1            next token please
+         SPACE 3        
+*-----------------------------------------------
+*        TERMinal CONMODE 3215 | 3270
+*-----------------------------------------------
+EXCONMOD DS    0H
+         C     R0,=C'3270'
+         BNE   EXCMOD1
+         OI    WTRMOPT2,WTCONM70
+         B     EXAMNX1            next token please
+EXCMOD1  DS    0H
+         NI    WTRMOPT2,255-WTCONM70
+         B     EXAMNX1            next token please
+         SPACE 3        
+*-----------------------------------------------
+*        TERMinal BREAKIN IMMED | GUESTCTL
+*-----------------------------------------------
+EXBRKIN  DS    0H
+         C     R0,=C'GUES'
+         BNE   EXBKIN1
+         OI    WTRMOPT2,WTBRKING      
+         B     EXAMNX1            next token please
+EXBKIN1  DS    0H
+         NI    WTRMOPT2,255-WTBRKING      
+         B     EXAMNX1            next token please
+         SPACE 3
+*-----------------------------------------------
+*        TERMinal BRKKEY  key | NONE       
+*-----------------------------------------------
+EXBRKKEY DS    0H
+         C     R0,=C'NONE'
+         BNE   EXBKEY1
+         MVI   WTBRKKEY,0
+         B     EXAMNX1
+EXBKEY1  DS    0H
+         LA    R2,EXKEYTAB
+         LA    R1,EXKEYTBN
+EXBKEY2  DS    0H
+         C     R0,0(,R2)             
+         BE    EXBKEY3
+         LA    R2,5(,R2)
+         BCT   R1,EXBKEY2
+         B     EXAMNX1
+EXBKEY3  DS    0H
+         IC    R0,4(,R2)
+         STC   R0,WTBRKKEY
+         B     EXAMNX1
+         SPACE 3
+*-----------------------------------------------
+*        SET EMSG CODE | TEXT | ON | OFF     
+*-----------------------------------------------
+EXEMSG   DS    0H
+         C     R0,=C'OFF '
+         BNE   EXEMSG1
+         NI    WSETOPTS,255-WSEMSGON  
+         B     EXAMNX1
+EXEMSG1  DS    0H
+         C     R0,=C'ON  '
+         BNE   EXEMSG2
+         OI    WSETOPTS,WSEMSGON  
+         B     EXAMNX1
+EXEMSG2  DS    0H
+         C     R0,=C'CODE'
+         BNE   EXEMSG3
+         OI    WSETOPTS,WSEMSGCD  
+         NI    WSETOPTS,255-WSEMSGTX  
+         B     EXAMNX1
+EXEMSG3  DS    0H
+         C     R0,=C'TEXT'
+         BNE   EXAMNX1
+         NI    WSETOPTS,255-WSEMSGCD  
+         OI    WSETOPTS,WSEMSGTX  
+         B     EXAMNX1
+         SPACE 3
+*-----------------------------------------------------------------
+*        TERMINAL MORE num1 num2
+*-----------------------------------------------------------------
+EXMORE   DS    0H
+         BAL   R14,GETARG         Get the option value
+         BAL   R14,NUMARG         Convert to binary
+         STH   R0,WTMORE1         .. and save 1st number                 
+         BAL   R14,GETARG         Get 2nd option value
+         BAL   R14,NUMARG         Convert to binary
+         STH   R0,WTMORE2         .. and save 2nd number                 
+         B     EXAMNX1            then continue to next token
+         EJECT ,
+******************************************************************
+*        Convert an argument to binary
+*        Input R0+R1 = 8 byte plist token to convert
+*        Output R0 = binary value or 0 if token = 'OFF'
+******************************************************************
+NUMARG   DS    0H
+         C     R0,=C'OFF '        is OFF ?
+         BNE   NUMARG1            ..no, convert to binary
+         XR    R0,R0              ..yes, set to -1
+         BCTR  R0,0             
+         BR    R14           
+NUMARG1  DS    0H
+         CLM   R1,1,=C' '         Right justify the number
+         BNE   NUMARG2            ...
+         SRDL  R0,8               ...
+         B     NUMARG1            ...
+NUMARG2  DS    0H
+         STM   R0,R1,DWORK1       Make zoned decimal
+         OC    DWORK1,=8C'0'      ... change 00 to F0
+         PACK  DWORK2,DWORK1      ... change to packed decimal
+         CVB   R0,DWORK2          ... then to binary
+         BR    R14                and return
+         SPACE 3
+******************************************************************
+*        Get next token in the plist
+******************************************************************
+GETARG   DS    0H
+         LA    R3,8(,R3)          Bump plist pointer          
+         CLI   0(R3),X'FF'        at the end?
+         BE    EXAMEND            ..yes, stop examining
+         LM    R0,R1,0(R3)        Return in R0+R1
+         BR    R14
+         SPACE 3
+******************************************************************
+*        Tokenize a command's response into a plist
+*
+*        Logic largely stolen from DMSSCN
+******************************************************************
+TOKENIZE DS    0H
+         SR    R15,R15        ZERO THE RETURN CODE                      
+         SPACE 1
+*
+*        Set up looping thru the input string:
+*        R1 = character cursor
+*        R2 = step value (1)
+*        R3 = end of the input string
+*
+         LR    R3,R0              Get the end of the input string
+         BCTR  R1,0                 (back up the cursor for 1st BXH)      
+         AR    R3,R1                  R3 -> last char in the input
+         LA    R2,1               Set the input cursor step value
+         SPACE 1
+*
+*        Set up for looping thru the result plist:
+*        R5 = current plist entry to be filled
+*        R6 = plist step value (8)
+*        R7 = plist limit (allow for 64 entries + fence)
+*
+         LA    R5,TOKENS          Build the tokens here
+         LA    R6,8               Each one is this size
+         LA    R7,ETOKENS         And this is the plist limit                 
+*
+*        Top of the input scanning loop... 
+*        skip whitespace
+*
+TOKLP1   DS    0H
+         BXH   R1,R2,TOKDONE      Scan across the whole input string
+         CLI   0(R1),C' '         Skip spaces
+         BE    TOKLP1             ...
+         CLI   0(R1),C','         Skip separators
+         BE    TOKLP1             ...
+         CLI   0(R1),X'15'        Skip line ends
+         BE    TOKLP1             ...
+         SPACE 1
+*        Next token starts here
+         SPACE 1         
+         LR    R4,R1              Set token start address
+*
+TOKLP2   DS    0H         
+         BXH   R1,R2,TOKEND       Scan across the token characters
+         CLI   0(R1),C' '         Ends with a space
+         BE    TOKEND             ...
+         CLI   0(R1),C','         Ends with a separator
+         BE    TOKEND             ...
+         CLI   0(R1),X'15'        Ends with a line end
+         BNE   TOKLP2             ...
+         SPACE 1
+*        Token ends here
+         SPACE 1         
+TOKEND   DS    0H         
+         LR    R8,R1              End of token is reached
+         BCTR  R1,0               (Back up input cursor for next BXH)
+         SR    R8,R4              Get token length
+         CR    R8,R6              Is it longer than a plist token?
+         BNL   TOKTRUNC           ..yes, go truncate it
+         MVC   0(8,R5),=CL8' '    Clear token to blanks
+         BCTR  R8,0                 and move new token
+         EX    R8,TOKMOVE             to the plist result
+         BXLE  R5,R6,TOKLP1       Bump result pointer & get next token
+         B     TOKERROR           ..Error if no more result space        
+         SPACE 1
+TOKMOVE  MVC   0(0,R5),0(R4)      ** Executed **
+         SPACE 1                                                        
+TOKTRUNC DS    0H                 Token is longer than 8
+         MVC   0(8,R5),0(R4)        so, just truncate it
+         BXLE  R5,R6,TOKLP1       Bump result pointer & get next token
+*                                 ..Error if no more result space        
+         SPACE 3                                                        
+TOKERROR DS    0H
+         LA    R15,4              ERROR: Too many tokens in input
+         SPACE 1
+TOKDONE  DS    0H
+         MVC   0(8,R5),=8X'FF'    Add fence to end of the tokens
+         LA    R1,TOKENS          Pass back the tokenized input        
+         LTR   R15,R15            Set CC from the R15 return code
+         BR    R14                and return to caller                  
+         TITLE 'WGRFIO:GRFIO     (An Editor)  VM370CE: CP DISPLAY CONSO*
+               LE INTERFACE'
+*********************************************************************** 02750000
+*                                                                       02760000
+* METHOD NAME -                                                         02770000
+*                                                                       02780000
+*        GRFIO                                                          02790000
+*                                                                       02800000
+* FUNCTION -                                                            02810000
+*                                                                       02820000
+*        Perform write/read operations on a display console             02830000
+*                                                                       02840000
+* ENTRY CONDITIONS -                                                    02850000
+*                                                                       02860000
+*        R1  = Address of a WDCRB request block decribing the  
+*              display console operation(s) to perform and options
+*        R13 = Address of caller's 18 word save area                    02910000
+*        R14 = Return address
+*        R15 = Address of GRFIO entry point                             02920000
+*                                                                       02930000
+* EXIT CONDITIONS -                                                     02940000
+*                                                                       02950000
+*        R15 == 0  : Virtual console is connected to a display 
+*                    terminal and configuration was returned             
+*
+*        R15 == 4  : Virtual console is connected to a hardcopy
+*                    terminal. Just SET & TERMINAL options returned
+*
+*        R15 == 8  : Virtual console is disconnected  
+*
+*        R15 == -1 : Virtual console is connected to an unknown type
+*                    of device 
+*                                                                       03000000
+*********************************************************************** 03040000
+         EJECT ,                                                        03050000
+         ENTRY GRFIO           
+GRFIO    DS    0H
+         PUSH  USING                   Start new scope
+         USING *,R15                   Temporary addressability
+         STM   R14,R12,12(R13)         Save caller's registers
+         LA    R0,LCLSTKLD+9           Get new save area  + local stg
+         DMSFREE DWORDS=(0)              from CMS
+         XC    0(18*4,R1),0(R1)        Clear save area
+         ST    R1,8(,R13)              Chain save areas together
+         ST    R13,4(,R1)              ...
+         LR    R12,R1                  (save new save area addr)
+         LM    R14,R1,12(R13)          Restore caller's regs
+         LR    R13,R12                 Now is the current save area
+         DROP  R15                     End temporary addressability
+         LA    R12,GRFIO-WGRFIO        Set permanent base register
+         SLR   R15,R12                 ...
+         LR    R12,R15                 ...
+         USING WGRFIO,R12              ...
+         LA    R11,18*4(,R13)          Point to local work area
+         USING LCLSTK,R11              ...
+         MVC   0(4,R13),=X'DEADBEEF'   Mark as not from GCC
+         B     IOJOIN                  Join up with GCC code below
+         POP   USING
+         SPACE 3
+* *********************************************************************
+* *
+* * ENTRY POINT - 
+* *      
+* *       @@GRFIO -- GRFOI being called from GCC/CMS
+* *                   (C name = __grfio)
+* *
+* *********************************************************************
+         SPACE 1
+         PUSH  USING         
+         USING CMSCRAB,R13
+@@GRFIO  PDPPRLG CINDEX=0,FRAME=LCLSTKLN,BASER=12,ENTRY=YES             00330000
+         LA    R15,@@GRFIO-WGRFIO                                       00340000
+         SLR   R12,R15                                                  00350000
+         USING WGRFIO,R12                                               00360000
+         LA    R11,MAINSTK        put workarea in local stack
+         USING LCLSTK,R11         ...
+*        B     IOJOIN
+         POP   USING
+         EJECT ,
+* *********************************************************************
+* *
+* *      G R F I O  --  The actual method code
+* *      
+* *********************************************************************
+         SPACE 1
+         PUSH  USING
+IOJOIN   DS    0H
+         USING WGRFIO,R12              Common base register
+         USING LCLSTK,R11              Local working storage
+         SPACE 1
+         SR    R9,R9                   Assume everything is OK
+*         
+         L     R10,0(,R1)              Parm 1 = *WDCRB
+         LTR   R10,R10                 present?
+         BZ    IODONE                  ..no, ignore the call
+*
+         USING WDCRB,R10               address the request block
+         USING NUCON,0                 and need NUCON many places
+*
+         STOSM CALLERSM,0              Save incoming system mask
+*
+         L     R1,WDCDCPT              -> the WDCDC
+         LTR   R1,R1                   Was one provided?
+         BZ    IOCCU1                  ..no, must ask for vdevaddr
+         USING WDCDC,R1                ..yes, can use provided DCDC
+         LH    R1,WVADDR               get vconaddr from DCDC
+         B     IOCCU2                  and join below
+         DROP  R1
+IOCCU1   DS    0H
+         BCTR  R1,0                    R1 was zero from above
+         DIAG  R1,R2,X'0024'           Get vdevaddr from CP
+IOCCU2   DS    0H      
+         STH   R1,CONSADDR             Save console vaddr
+         SPACE 3         
+*--------------------------------------------------------------
+*
+*        Phase 1: Clear any pending status
+*
+*--------------------------------------------------------------
+         SPACE 1
+         TM    WOUTOPT,ANYOUTOP        Are we doing any output?
+         BNZ   IOCLR1                  ..yes, clear any pending ops
+         TM    WINOPT,ANYINOP          Any input operations?
+         BZ    IODONE                  ..no, no output either, quit
+*         
+IOCLR1   DS    0H         
+         SR    R0,R0                   (convenient constant)         
+         CH    R0,NUMPNDWR             Need to do a WAITT?           
+         BNE   WAITT1                  ..yes, wait for traffic                           
+         C     R0,PENDREAD             Soneone still reading?           
+         BE    NOWAITT1                ..no, WAITT not needed
+*                           
+WAITT1   DS    0H                                               
+         SSM   ENABALL                 Enable interrupts      
+         WAITT ,                       Wait for console traffic
+*
+NOWAITT1 DS    0H
+         SSM   ENABNONE                NO interrupts allowed yet
+         SPACE 3         
+*--------------------------------------------------------------
+*
+*        Phase 2: Perform all display console output
+*
+*--------------------------------------------------------------
+         SPACE 1
+         TM    WOUTOPT,ANYOUTOP        Are we doing any output?
+         BZ    NOWRITE                ..no, bypass this phase
+*--------------------------------------------------------------
+*        Clear the screen first if caller asked for it
+*--------------------------------------------------------------
+         TM    WOUTOPT,CLRSCR          Clear screen first?
+         BNO   NOCLEAR                 ..no, check for output
+*         
+         MVC   D58CCW1,CLEARCCW        Move in the model x'19' CCW
+         TM    WOUTOPT,CLR2CP          Clear to a CP format
+         BNO   *+8                     ..no, just a clear screen
+         MVI   D58CCW1+5,X'FE'         ..yes, set "clear to CP"
+*         
+         LA    R1,D58CCW1              Set diag58 CAW
+         BAL   R14,DOIO                DO the I/O and wait 4 done
+*
+*--------------------------------------------------------------
+*        Send caller's buffer to the display console
+*--------------------------------------------------------------
+NOCLEAR  DS    0H
+         ICM   R1,15,WOUTBUF           Get raw output buffer
+         BZ    NOWRITE                 ..none, bypass output
+         ICM   R2,3,WOUTLEN            and get the length to write
+         BZ    NOWRITE                 ..none, nothing to do
+*
+         MVC   D58CCW1,WRITECCW        Move in CCW prototype
+         STCM  R1,7,D58CCW1+1          Set output data addr
+         STCM  R2,3,D58CCW+6           Set data length
+*         
+         TM    WOUTOPT,ERASE           One of the Erase Writes?
+         BNO   NOEW                    ..no, skip
+         MVI   D58CCW1+5,X'80'         Set Erase-Write option
+         TM    WOUTOPT,ERASEALT        Alternate screen size?
+         BNO   *+8                     ..no, just send the data
+         OI    D58CCW1+5,X'40'         ..yes, change to EWA
+         TM    WOUTOPT,TAKEPA1         Caller wants PA1?
+         BNO   *+8                     ..no, CCW all set
+         OI    D58CCW1+5,X'10'         ..yes, turn on the option
+NOEW     DS    0H         
+*         
+         LA    R1,D58CCW1              Set diag58 CAW
+         BAL   R14,DOIO                DO the I/O and wait 4 done
+         SPACE 3         
+*--------------------------------------------------------------
+*
+*        Phase 3: Prepare to receive display console input
+*
+*--------------------------------------------------------------
+         SPACE 1
+NOWRITE  DS    0H         
+         TM    WINOPT,ANYINOP          Are we doing any input?
+         BZ    NOCONIN                 ..no, then forget this
+*
+         ICM   R1,15,WINBUF            Get input buffer
+         BZ    NOCONIN                ..none, bypass reading
+         ICM   R2,3,WINSIZE            and get the allocated length
+         BZ    NOCONIN                 ..none, nothing to do
+*
+         TM    WINOPT,FULLREAD         Doing a full buffer read?
+         BNO   RDSETUP                 ..no, wait for an attn
+*         
+*--------------------------------------------------------------
+*        Caller requested aa Read-Buffer operation
+*--------------------------------------------------------------
+         MVC   D58CCW1,RDBUFCCW        Move in CCW prototype
+         STCM  R1,7,D58CCW1+1          Set output data addr
+         STCM  R2,3,D58CCW+6           Set data length
+*         
+         LA    R1,D58CCW1              Set diag58 CAW
+         BAL   R14,DOIO                DO the I/O and wait 4 done
+*
+         B     IODONE                  Finished
+*
+*--------------------------------------------------------------
+*        Set up the ATTN interrupt trap for Read-Modified
+*--------------------------------------------------------------
+RDSETUP  DS    0H         
+         MVC   HNDIOPL(HIOTMPLN),HIOTMPL Init w/prototype
+         LA    R2,INTHANDL             Set interrupt handler addr
+         LH    R3,CONSADDR             and plug in console vaddr
+         HNDIO SET,DEVNAME=HGRF,DEVICE=(R3),NOTIFY=ASAP,               *
+               EXIT=(R2),UWORD=(R11),                                  *
+               MF=(E,HNDIOPL)
+         SSM   ENABALL                 Enable interrupts
+*--------------------------------------------------------------
+*        Wait for ATTN 
+*--------------------------------------------------------------
+WAITATTN DS    0H
+         TM    fatal
+         BO    die
+         TM    gotattn
+         BO    DORDMOD
+         WAITD HGRF 
+         B     WAITATTN
+*--------------------------------------------------------------
+*        Issue a Read-Modified to get screen changes 
+*--------------------------------------------------------------
+DORDMOD  DS    0H
+         SSM   ENABNONE              Close interrupt window
+         XC    HNDIOPL(HIOTMPLN),HNDIOPL
+         HNDIO CLR,DEVNAME=HGRF,MF=(E,HNDIOPL)
+*         
+         L     R1,WINBUF               Get input buffer
+         LH    R2,WINSIZE              and get the allocated length
+         MVC   D58CCW1,RDMODCCW        Move in CCW prototype
+         STCM  R1,7,D58CCW1+1          Set output data addr
+         STCM  R2,3,D58CCW+6           Set data length
+*         
+         LA    R1,D58CCW1              Set diag58 CAW
+         BAL   R14,DOIO                DO the I/O and wait 4 done
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+         DC    CL8'HNDINT'
+         DC    CL4' '                SET | CLR
+         DC    CL4' '                Device name
+         DC    AL4(*-*)              handler
+         DC    XL2'00'               devaddr
+         DC    CL1' '                Asap | Wait
+         DC    CL1'C'                or 'K' for "keep"
+
+
+         
+         TM    WOUTOPT,                           
+         LH    R2,CONSADDR             and the console address
+         DIAG  R1,R2,X'0058'           Let CP do the work
+         
+         DIAG
+         
+         
+                 
+         TM    WOUTOPT,ANYWRITE        Doing actual writing?
+         BZ    NOWRITE                 ..no, bypass CCW build
+
+
+
+
+
+         BAL   R14,ENABNONE       DISABLE FOR INTERRUPTS        
+         EJECT                                                  
+NOWAITT1 DS    0H                                               
+                  
+         
+         
+         
+         
+         
+         
+         
+         
+         
+         
+         
+         
+         
+         
+         
+         
+         
+         
+         
+         
+         
+         
+         
+         USING WDCDC,R10           
+         TITLE 'WGRFIO           (An Editor)  VM370CE: CP DISPLAY CONSO*
+               LE INTERFACE'
+         LTORG ,
+         EJECT ,
+QRYTERM  DC    AL1(QRYTERML),C'QUERY TERMINAL'
+QRYTERML EQU   *-QRYTERM-1
+QRYSET   DC    AL1(QRYSETL),C'QUERY SET'
+QRYSETL  EQU   *-QRYSET-1
+         SPACE 3
+ARGCHAR  EQU   4                  ON | OFF | char
+ARGNUM   EQU   8                  num | OFF
+ARGBOOL  EQU   12                 ON | OFF
+ARGVAR   EQU   16                 string | num num
+         SPACE 1
+* -------------------------------------------------------------
+*        QUERY TERMINAL options to be processed
+* -------------------------------------------------------------
+TERMOPTS DS    0H
+         DC    AL2(TOPTEND-*)
+         DC    CL8'LINEND  ',AL1(ARGCHAR,DEFLEND),AL2(WTLINEND-WDCDC)
+         DC    CL8'LINEDEL ',AL1(ARGCHAR,DEFLDEL),AL2(WTLINDEL-WDCDC)
+         DC    CL8'CHARDEL ',AL1(ARGCHAR,DEFCDEL),AL2(WTCHRDEL-WDCDC)
+         DC    CL8'ESCAPE  ',AL1(ARGCHAR,DEFESC),AL2(WTESCAPE-WDCDC)
+         DC    CL8'TABCHAR ',AL1(ARGCHAR,DEFTAB),AL2(WTTABCHR-WDCDC)
+         DC    CL8'LINESIZE',AL1(ARGNUM,0),AL2(WTLINESZ-WDCDC)
+         DC    CL8'ATTN    ',AL1(ARGBOOL,WTATTN),AL2(WTRMOPT1-WDCDC)
+         DC    CL8'APL     ',AL1(ARGBOOL,WTAPL),AL2(WTRMOPT1-WDCDC)
+         DC    CL8'TEXT    ',AL1(ARGBOOL,WTTEXT),AL2(WTRMOPT1-WDCDC)
+         DC    CL8'MODE    ',AL1(ARGVAR,0),AL2(EXMODE-EXAMVAR)
+         DC    CL8'HILIGHT ',AL1(ARGBOOL,WTHILITE),AL2(WTRMOPT1-WDCDC)
+         DC    CL8'CONMODE ',AL1(ARGVAR,0),AL2(EXCONMOD-EXAMVAR)
+         DC    CL8'BREAKIN ',AL1(ARGVAR,0),AL2(EXBRKIN-EXAMVAR)
+         DC    CL8'BRKKEY  ',AL1(ARGVAR,0),AL2(EXBRKKEY-EXAMVAR)
+         DC    CL8'SCRNSAVE',AL1(ARGBOOL,WTSCRSAV),AL2(WTRMOPT1-WDCDC)
+         DC    CL8'AUTOCR  ',AL1(ARGBOOL,WTAUTOCR),AL2(WTRMOPT1-WDCDC)
+         DC    CL8'HOLD    ',AL1(ARGBOOL,WTHOLD),AL2(WTRMOPT1-WDCDC)
+         DC    CL8'MORE    ',AL1(ARGVAR,0),AL2(EXMORE-EXAMVAR)
+         DC    CL8'TIMESTAM',AL1(ARGBOOL,WTTMSTMP),AL2(WTRMOPT1-WDCDC)
+TOPTEND  EQU   *
+         SPACE 1
+* -------------------------------------------------------------
+*        QUERY SET options to be processed
+* -------------------------------------------------------------
+SETOPTS  DS    0H
+         DC    AL2(SOPTEND-*)
+         DC    CL8'LINEDIT ',AL1(ARGBOOL,WSLNEDIT),AL2(WSETOPTS-WDCDC)
+         DC    CL8'EMSG    ',AL1(ARGVAR,0),AL2(EXEMSG-EXAMVAR)
+SOPTEND  EQU   *
+         SPACE 1
+* -------------------------------------------------------------
+*        Used to map TERMINAL BRKKEY response to AID value
+* -------------------------------------------------------------
+EXKEYTAB DS    0CL5          
+         DC    CL4'NONE',AL1(0)
+         DC    CL4'PA1 ',AL1(AIDPA1)
+         DC    CL4'PA2 ',AL1(AIDPA2)
+         DC    CL4'PF01',AL1(AIDPF1)
+         DC    CL4'PF02',AL1(AIDPF2)
+         DC    CL4'PF03',AL1(AIDPF3)
+         DC    CL4'PF04',AL1(AIDPF4)
+         DC    CL4'PF05',AL1(AIDPF5)
+         DC    CL4'PF06',AL1(AIDPF6)
+         DC    CL4'PF07',AL1(AIDPF7)
+         DC    CL4'PF08',AL1(AIDPF8)
+         DC    CL4'PF09',AL1(AIDPF9)
+         DC    CL4'PF10',AL1(AIDPF10)
+         DC    CL4'PF11',AL1(AIDPF11)
+         DC    CL4'PF12',AL1(AIDPF12)
+         DC    CL4'PF13',AL1(AIDPF13)
+         DC    CL4'PF14',AL1(AIDPF14)
+         DC    CL4'PF15',AL1(AIDPF15)
+         DC    CL4'PF16',AL1(AIDPF16)
+         DC    CL4'PF17',AL1(AIDPF17)
+         DC    CL4'PF18',AL1(AIDPF18)
+         DC    CL4'PF19',AL1(AIDPF19)
+         DC    CL4'PF20',AL1(AIDPF20)
+         DC    CL4'PF21',AL1(AIDPF21)
+         DC    CL4'PF22',AL1(AIDPF22)
+         DC    CL4'PF23',AL1(AIDPF23)
+         DC    CL4'PF24',AL1(AIDPF24)
+         DC    CL4'CLEA',AL1(AIDCLEAR)
+EXKEYTBN EQU   (*-EXKEYTAB)/L'EXKEYTAB         
+         EJECT ,
+* -------------------------------------------------------------
+*        Local working storage.. allocated with save area
+* -------------------------------------------------------------
+LCLSTK   DSECT ,
+DWORK1   DS    D                       Conversion work areas
+DWORK2   DS    D                       ...
+* 
+D8CBUFF  DS    0D                      Diag 8C result buffer
+D8CFLAG  DS    XL1                     Feature flags
+D8CCOLOR EQU   X'80'
+D8CXHIGH EQU   X'40'
+D8CPSS   EQU   X'20'
+D8C14BIT EQU   X'01'
+D8CPARTS DS    XL1                     # of partitions
+D8CCOLS  DS    H                       Screen width 
+D8CROWS  DS    H                       Screen height
+D8CBUFFL EQU   *-D8CBUFF
+*
+         ORG   D8CBUFF                 Reuse space
+*         
+TOKENS   DS    0D                      Work area for tokenizing
+         DS    80CL8                     responses from the QUERY
+         DS    CL8                         SET and TERMINAL commands 
+ETOKENS  EQU   *
+         ORG   TOKENS+40*8             Overlap bottom half 
+QRYBUFF  DS    10CL80                  QUERY response (10 line max)
+QRYBUFFL EQU   *-QRYBUFF
+*
+         ORG   ,
+LCLSTKLN EQU   *-LCLSTK
+LCLSTKLD EQU   (LCLSTKLN+7)/8
+         SPACE 3
+* -------------------------------------------------------------
+*        Layout of the SETOPTS and TERMOPTS tables above
+* -------------------------------------------------------------
+OPTIONS  DSECT ,
+OPTNAME  DS    CL8                     Option name
+OPTARG   DS    XL1                     Type of argument
+OPTOPT   DS    XL1                     Flag bits or option value
+OPTARGET DS    AL2                     Displacement to WDCDC field
+OPTLEN   EQU   *-OPTIONS
+         EJECT ,
+         CMSCRAB ,
+         COPY  WGRFIO
+         COPY  HDK3270
+         NUCON ,
+         REGEQU ,
+         SPACE 3
+* -------------------------------------------------------------
+*        Mark end so preamble can show total length
+* -------------------------------------------------------------
+WGRFIO   CSECT ,                       Result main CSECT
+         ORG   ,                       step up to next dword
+         DS    0D                      ...
+W@@@END  EQU   *                       and mark the end of CSECT
+         END                   

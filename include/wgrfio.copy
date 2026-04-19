@@ -1,0 +1,122 @@
+*COPY WGRFIO
+         PUSH  PRINT                                                     
+         AIF   ('&SYSPARM' NE 'SUP').WED01                              
+         PRINT OFF,NOGEN                                                
+.WED01   ANOP  ,
+********************************************************************** 
+*                                 
+*        WDCDC  -  Display Console Device Characteristics
+*                                                               
+********************************************************************** 
+         SPACE 1                                                          
+WDCDC    DSECT ,                  Display Console Device Configuration      
+* +-----------------------------------------------+
+* |      Console Device Definition                |
+* +-----------------------------------------------+
+WHEIGHT  DS    H              +0  Number of rows on screen              
+WWIDTH   DS    H              +2  Number of columns on screen           
+*
+WVADDR   DS    XL2            +4  Virtual device address
+*
+WCONTYPE DS    XL1            +6  Console device type
+WCON3270 EQU   X'70'              -- 3270 class display
+WCONTTY  EQU   X'33'              -- TTY class device (KSR33)
+WCON2741 EQU   X'41'              -- 2741 hardcopy device
+WCON3215 EQU   X'15'              -- 3210/3215 console
+WCONDISC EQU   X'DC'              -- No physical device
+WCONUNKN EQU   X'00'              -- Unknown device type
+*
+WFEATURE DS    XL1            +7  Display device features
+WFCOLOR  EQU   X'80'              X....... Color   
+WFXHIGH  EQU   X'40'              .X...... Extended highlight
+WFPSS    EQU   X'20'              ..X..... Programmed Symbol Sets
+WF14BIT  EQU   X'10'              ...X.... 14-bit buffer addressing
+* +-----------------------------------------------+
+* |      Console Device CP Configuration          |
+* +-----------------------------------------------+
+WSETOPTS DS    XL1            +8  SET command options        
+WSLNEDIT EQU   X'80'              X....... LINEDIT ON 
+WSEMSGCD EQU   X'40'              .X...... EMSG CODE  
+WSEMSGTX EQU   X'20'              ..X..... EMSG TEXT  
+WSEMSGON EQU   X'60'              .XX..... EMSG ON    
+*
+WTRMOPT1 DS    XL1             +9 TERMINAL command options    
+WTATTN   EQU   X'80'              X....... ATTN on               
+WTAPL    EQU   X'40'              .X...... APL on                
+WTTEXT   EQU   X'20'              ..X..... TEXT on               
+WTHILITE EQU   X'10'              ...X.... HILIGHT on            
+WTSCRSAV EQU   X'08'              ....X... SCRNSAVE on           
+WTAUTOCR EQU   X'04'              .....X.. AUTOCR on             
+WTHOLD   EQU   X'02'              ......X. HOLDING on            
+WTTMSTMP EQU   X'01'              .......X TIMESTAMP on          
+WTRMOPT2 DS    XL1             +A More TERMINAL command options    
+WTMODECP EQU   X'80'              X....... MODE CP               
+WTCONM70 EQU   X'40'              .X...... CONMODE 3270          
+WTBRKING EQU   X'20'              ..X..... BREAKIN GUESTCTL      
+*
+WTBRKKEY DS    XL1            +B Terminal Brkkey           
+WTLINEND DS    CL1            +C Terminal Linend           
+WTLINDEL DS    CL1            +D Terminal Linedel          
+WTCHRDEL DS    CL1            +E Terminal Chardel          
+WTESCAPE DS    CL1            +F Terminal Escape           
+WTTABCHR DS    CL1           +10 Terminal Tabchar          
+WRDVTMCD DS    XL1           +11 RDEVTMCD                  
+WTLINESZ DS    H             +12 Terminal Linesize         
+WTMORE1  DS    H             +14 Terminal More NN mm       
+WTMORE2  DS    H             +16 Termianl More nn MM       
+*
+DEFLEND  EQU   C'#'          Default LINEND
+DEFLDEL  EQU   X'4A'         Default LINEDEL (cent sign)
+DEFCDEL  EQU   C'@'          Default CHARDEL
+DEFESC   EQU   C'"'          Default ESCAPE
+DEFTAB   EQU   X'6A'         Default TABCHAR (broken vertical)
+*
+WVDVINFO DS    0XL4          +18 Virtual Device CP Information
+WVDVTYPC DS    XL1                .. VDEVTYPC
+WVDVTYPE DS    XL1                .. VDEVTYPE
+WVDVSTAT DS    XL1                .. VDEVSTAT
+WVDVFLAG DS    XL1                .. VDEVFLAG
+*
+WRDVINFO DS    0XL4          +1C Real Device CP Information:
+WRDVTYPC DS    XL1                .. RDEVTYPC
+WRDVTYPE DS    XL1                .. RDEVTYPE
+WRDVMDL  DS    XL1                .. RDEVMDL
+WRDVLLEN DS    XL1                .. RDEVLLEN
+*
+* Interesting values for rdevtypc/rdevtype & vdevtypc/vdevtype
+*
+CLASTERM EQU   X'80'         Terminal Device Class        
+TYPTTY   EQU   X'20'            Teletype terminal         
+TYP2741  EQU   X'18'            2741 communications terminal
+TYP3215  EQU   X'00'            3210/3215/1052 console      
+*
+CLASGRAF EQU   X'40'         Graphics Device Class          
+TYP3277  EQU   X'04'            3277 display station        
+TYP3278  EQU   X'01'            3278 display console        
+*
+WDCDCLEN EQU   *-WDCDC  
+WDCDCLND EQU   (WDCDCLEN+7)/8
+         EJECT ,
+********************************************************************** 
+*                                 
+*        WDCRB  -  Display Console I/O Request Block
+*                                                               
+********************************************************************** 
+         SPACE 1                                                          
+WDCRB    DSECT ,                  Display Console I/O Request Block
+*
+WDCDCPT  DS    A               +0 -> Display Device Configuration  
+WOUTOPT  DS    XL1             +4 Output Options:
+WINOPT   DS    XL1             +5 Input Options:
+         DS    2X              +6 (unused)
+WOUTBUF  DS    A               +8 -> Raw output buffer
+WINBUF   DS    A               +C -> Input buffer
+WOUTLEN  DS    H              +10 Raw output data length
+WINSIZE  DS    H              +12 Allocated input buffer size
+WINLEN   DS    H              +14 Length of input data read
+         DS    2X             +16 (unused)
+*
+WDCRBLEN EQU   *-WDCRB            
+WDCRBLND EQU   (WDCRBLEN+7)/8
+         EJECT ,
+         POP   PRINT
